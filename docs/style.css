@@ -238,6 +238,29 @@ mark { background: var(--mark); color: inherit; border-radius: 2px; padding: 0 1
 .pg-chip:not(.static):hover { background: var(--hover); }
 .md .page-mark { margin: 20px 0 8px; scroll-margin-top: 16px; }
 
+/* Bulk download */
+.zip-dlg { border: 0; border-radius: var(--radius); padding: 0; background: var(--surface); color: var(--text); box-shadow: var(--shadow); width: min(520px, calc(100vw - 32px)); }
+.zip-dlg::backdrop { background: rgba(0,0,0,.45); }
+.zip-dlg form { padding: 20px 24px; }
+.zip-dlg h2 { font-size: 18px; font-weight: 500; margin: 0 0 4px; }
+.zip-sub { color: var(--muted); margin: 0 0 14px; }
+.zip-dlg fieldset { border: 0; padding: 0; margin: 0 0 12px; display: grid; gap: 8px; }
+.zip-dlg legend { font-weight: 500; margin-bottom: 6px; padding: 0; }
+.zip-dlg label { display: flex; gap: 10px; align-items: center; cursor: pointer; }
+.zip-dlg label small { color: var(--muted); margin-left: auto; }
+.zip-note { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+.zip-note:empty { display: none; }
+.zip-prog progress { width: 100%; height: 8px; accent-color: var(--accent); }
+.zip-status { font-size: 13px; color: var(--muted); margin-top: 4px; }
+.zip-cli { font-size: 13px; color: var(--muted); margin: 8px 0 16px; }
+.zip-cli summary { cursor: pointer; }
+.zip-cli pre { background: var(--surface-2); color: var(--text); padding: 8px 10px; border-radius: 6px; overflow-x: auto; white-space: pre; font-size: 12px; }
+.zip-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.row-act button { width: 36px; height: 36px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); border: 0; background: transparent; cursor: pointer; }
+.row-act button:hover { background: var(--surface-2); color: var(--text); }
+.row-act button svg { width: 20px; height: 20px; fill: currentColor; }
+@media (max-width: 720px) { #zipBtn span { display: none; } #zipBtn { padding: 0 10px; } }
+
 .toast {
   position: fixed; left: 24px; bottom: 24px; z-index: 60; background: #303134; color: #e8eaed;
   padding: 12px 18px; border-radius: 8px; box-shadow: var(--shadow);

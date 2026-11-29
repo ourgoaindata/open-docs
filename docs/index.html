@@ -36,6 +36,9 @@
     <div class="toolbar">
       <ol class="crumbs" id="crumbs"></ol>
       <div class="tools">
+        <button class="btn" id="zipBtn" hidden title="Download every document in this folder as one ZIP file">
+          <svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg><span>Download folder</span>
+        </button>
         <select id="sortSel" aria-label="Sort by">
           <option value="d:desc">Newest first</option>
           <option value="d:asc">Oldest first</option>
@@ -94,6 +97,33 @@
     </div>
   </div>
 </div>
+
+<dialog class="zip-dlg" id="zipDlg" aria-labelledby="zipTitle">
+  <form method="dialog" id="zipForm">
+    <h2 id="zipTitle">Download folder</h2>
+    <p class="zip-sub" id="zipSub"></p>
+    <fieldset id="zipWhat">
+      <legend>What to include</legend>
+      <label><input type="radio" name="what" value="both" checked> Original PDFs and text <small id="zipSzBoth"></small></label>
+      <label><input type="radio" name="what" value="pdf"> Original PDFs only <small id="zipSzPdf"></small></label>
+      <label><input type="radio" name="what" value="md"> Text (Markdown) only <small id="zipSzMd"></small></label>
+    </fieldset>
+    <p class="zip-note" id="zipNote"></p>
+    <div class="zip-prog" id="zipProg" hidden>
+      <progress id="zipBar" max="1" value="0"></progress>
+      <div id="zipStatus" class="zip-status"></div>
+    </div>
+    <details class="zip-cli">
+      <summary>Downloading everything? Use the command line</summary>
+      <p>With the Hugging Face CLI installed (<code>pip install -U huggingface_hub</code>), this downloads the whole collection and can resume if it stops:</p>
+      <pre id="zipCmd"></pre>
+    </details>
+    <div class="zip-actions">
+      <button type="button" class="btn" id="zipCancel">Cancel</button>
+      <button type="button" class="btn primary" id="zipGo">Download ZIP</button>
+    </div>
+  </form>
+</dialog>
 
 <div class="toast" id="toast" hidden></div>
 

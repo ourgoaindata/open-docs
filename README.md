@@ -4,7 +4,7 @@ Public records from Goa's government bodies, made browsable, searchable and down
 The first collection is the minutes of the Goa Coastal Zone Management Authority (GCZMA).
 
 - **Website:** https://ourgoaindata.github.io/open-docs/ (a Drive-style browser: folders by
-  collection and year, search, sort, read the PDF or the text, download)
+  collection and year, search, sort, read the PDF or the text, download one file or a whole folder as a ZIP)
 - **Data:** one Hugging Face dataset per collection, e.g.
   https://huggingface.co/datasets/ourgoaindata/gczma-minutes (PDFs, Markdown, Parquet, CSV)
 

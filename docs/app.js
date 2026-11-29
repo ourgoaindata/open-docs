@@ -215,34 +215,44 @@
     closeSidebar();
     $("#notice").hidden = true;
     const [first, second, third] = parts;
+    setZip(null);
     if (first === "search") { state.col = null; buildSidebar("search"); return renderSearch(parts.slice(1).join("/")); }
     const c = colById.get(first);
     if (!c) { state.col = null; buildSidebar("home"); return renderHome(); }
+    const slug = (s) => `${c.id}-${String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
     state.col = c;
     const home = [cfg.title, "#/"];
     const top = [c.title, `#/${c.id}`];
     if (second === "y" && third) {
       buildSidebar("y" + third);
       setCrumbs([home, top, [third, `#/${c.id}/y/${third}`]]);
-      return renderDocs(c.docs.filter((d) => d.d.startsWith(third)));
+      const docs = c.docs.filter((d) => d.d.startsWith(third));
+      setZip({ c, title: `${c.title}, ${third}`, file: slug(third), docs });
+      return renderDocs(docs);
     }
     if (second === "all") {
       buildSidebar("all");
       setCrumbs([home, top, ["All documents", `#/${c.id}/all`]]);
+      setZip({ c, title: `${c.title}, all documents`, file: c.id, docs: c.docs });
       return renderDocs(c.docs);
     }
     if (second === "recent") {
       buildSidebar("recent");
       setCrumbs([home, top, ["Latest", `#/${c.id}/recent`]]);
-      return renderDocs([...c.docs].sort((a, b) => b.d.localeCompare(a.d)).slice(0, 25), { fixedOrder: true });
+      const docs = [...c.docs].sort((a, b) => b.d.localeCompare(a.d)).slice(0, 25);
+      setZip({ c, title: `${c.title}, latest ${docs.length}`, file: slug("latest"), docs });
+      return renderDocs(docs, { fixedOrder: true });
     }
     if (second === "other") {
       buildSidebar("other");
       setCrumbs([home, top, [c.otherLabel || "Corrigenda & other", `#/${c.id}/other`]]);
-      return renderDocs(c.docs.filter((d) => d.k !== "minutes"));
+      const docs = c.docs.filter((d) => d.k !== "minutes");
+      setZip({ c, title: `${c.title}, ${c.otherLabel || "corrigenda & other"}`, file: slug("other"), docs });
+      return renderDocs(docs);
     }
     buildSidebar("root");
     setCrumbs([home, top]);
+    setZip({ c, title: `${c.title}, all documents`, file: c.id, docs: c.docs });
     renderCollection(c);
   }
 
@@ -272,7 +282,10 @@
           el("td", { class: "col-no muted" }, fmtNum(f.count)),
           el("td", { class: "col-date muted" }, f.last ? fmtDate(f.last) : ""),
           el("td", { class: "col-pages muted" }, fmtNum(f.pages)),
-          el("td", { class: "col-size" }), el("td", { class: "col-act" }));
+          el("td", { class: "col-size" }),
+          el("td", { class: "col-act" }, f.zip ? el("div", { class: "row-act" },
+            el("button", { type: "button", title: `Download folder as ZIP`, "aria-label": `Download ${f.name} as ZIP`,
+              onclick: (e) => { e.stopPropagation(); openZip(f.zip); } }, icon("dl", ""))) : null));
         tr.addEventListener("click", () => (location.hash = f.href));
         tr.addEventListener("keydown", (e) => { if (e.key === "Enter") location.hash = f.href; });
         return tr;
@@ -283,8 +296,8 @@
         icon("folder"), el("span", { class: "t" }, String(f.name)), el("span", { class: "meta" }, fmtNum(f.count)))));
   }
 
-  const folderOf = (name, href, docs, sub) => ({
-    name, href, sub, count: docs.length,
+  const folderOf = (name, href, docs, sub, zip) => ({
+    name, href, sub, zip, count: docs.length,
     pages: docs.reduce((s, d) => s + d.p, 0),
     last: docs.reduce((a, d) => (d.d > a ? d.d : a), ""),
   });
@@ -292,7 +305,8 @@
   function renderHome() {
     setCrumbs([[cfg.title, "#/"]]);
     state.list = [];
-    const folders = COLS.map((c) => folderOf(c.title, `#/${c.id}`, c.docs, c.body));
+    const folders = COLS.map((c) => folderOf(c.title, `#/${c.id}`, c.docs, c.body,
+      c.docs.length ? { c, title: `${c.title}, all documents`, file: c.id, docs: c.docs } : null));
     content.replaceChildren(
       el("div", {}, el("p", { class: "intro" }, cfg.intro || ""), statsBox(state.docs)),
       folderTable("Collection", folders));
@@ -306,9 +320,11 @@
     const folders = years.map((y) => {
       const docs = c.docs.filter((d) => d.d.startsWith(String(y.y)));
       const nums = docs.filter((d) => d.k === "minutes" && d.n != null).map((d) => d.n);
-      return folderOf(y.y, `#/${c.id}/y/${y.y}`, docs, nums.length ? `${c.numberLabel || "No."} ${Math.min(...nums)}–${Math.max(...nums)}` : "");
+      return folderOf(y.y, `#/${c.id}/y/${y.y}`, docs, nums.length ? `${c.numberLabel || "No."} ${Math.min(...nums)}–${Math.max(...nums)}` : "",
+        { c, title: `${c.title}, ${y.y}`, file: `${c.id}-${y.y}`, docs });
     });
-    if (others.length) folders.push(folderOf(c.otherLabel || "Corrigenda & other documents", `#/${c.id}/other`, others));
+    if (others.length) folders.push(folderOf(c.otherLabel || "Corrigenda & other documents", `#/${c.id}/other`, others, "",
+      { c, title: `${c.title}, ${c.otherLabel || "corrigenda & other"}`, file: `${c.id}-other`, docs: others }));
     const head = el("div", {},
       el("p", { class: "intro" }, c.intro || ""),
       statsBox(c.docs));
@@ -755,6 +771,196 @@
     return { open, close };
   })();
 
+  // ---------- bulk download (ZIP built in the browser) ----------
+  // Files are fetched one after another (a few in flight) and written into an uncompressed ZIP
+  // (PDF scans don't compress). Where the browser can save straight to disk (Chrome, Edge) the ZIP
+  // streams to the file, so even the whole collection uses little memory; elsewhere it is assembled
+  // as a Blob first.
+  const CRC_TABLE = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+    return t;
+  })();
+  const crc32 = (buf) => { let c = 0xffffffff; for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+
+  function zipWriter(sink) {
+    const enc = new TextEncoder();
+    const now = new Date();
+    const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+    const dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+    const central = [];
+    let offset = 0;
+    const header = (size, fill) => { const b = new Uint8Array(size); fill(new DataView(b.buffer)); return b; };
+    return {
+      async add(name, data) {
+        if (offset + data.length > 0xfffffff0) throw new Error("The ZIP would be over 4 GB; pick a smaller folder.");
+        const nb = enc.encode(name), crc = crc32(data), at = offset;
+        const local = header(30, (v) => {
+          v.setUint32(0, 0x04034b50, true); v.setUint16(4, 20, true); v.setUint16(6, 0x0800, true); v.setUint16(8, 0, true);
+          v.setUint16(10, dosTime, true); v.setUint16(12, dosDate, true); v.setUint32(14, crc, true);
+          v.setUint32(18, data.length, true); v.setUint32(22, data.length, true); v.setUint16(26, nb.length, true); v.setUint16(28, 0, true);
+        });
+        await sink.write(local); await sink.write(nb); await sink.write(data);
+        offset += 30 + nb.length + data.length;
+        central.push({ nb, crc, size: data.length, at });
+      },
+      async finish() {
+        const start = offset;
+        for (const f of central) {
+          const h = header(46, (v) => {
+            v.setUint32(0, 0x02014b50, true); v.setUint16(4, 20, true); v.setUint16(6, 20, true); v.setUint16(8, 0x0800, true);
+            v.setUint16(10, 0, true); v.setUint16(12, dosTime, true); v.setUint16(14, dosDate, true); v.setUint32(16, f.crc, true);
+            v.setUint32(20, f.size, true); v.setUint32(24, f.size, true); v.setUint16(28, f.nb.length, true); v.setUint32(42, f.at, true);
+          });
+          await sink.write(h); await sink.write(f.nb);
+          offset += 46 + f.nb.length;
+        }
+        await sink.write(header(22, (v) => {
+          v.setUint32(0, 0x06054b50, true); v.setUint16(8, central.length, true); v.setUint16(10, central.length, true);
+          v.setUint32(12, offset - start, true); v.setUint32(16, start, true);
+        }));
+        await sink.close();
+      },
+    };
+  }
+
+  const canStream = typeof window.showSaveFilePicker === "function";
+  async function openSink(fileName) {
+    if (canStream) {
+      const handle = await window.showSaveFilePicker({ suggestedName: fileName, types: [{ description: "ZIP file", accept: { "application/zip": [".zip"] } }] });
+      const w = await handle.createWritable();
+      return { write: (b) => w.write(b), close: () => w.close(), abort: () => w.abort().catch(() => {}) };
+    }
+    const parts = [];
+    return {
+      write: async (b) => { parts.push(b); },
+      close: async () => {
+        const url = URL.createObjectURL(new Blob(parts, { type: "application/zip" }));
+        parts.length = 0;
+        const a = el("a", { href: url, download: fileName });
+        document.body.append(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      },
+      abort: async () => { parts.length = 0; },
+    };
+  }
+
+  let zipCur = null; // folder offered by the toolbar button
+  let zipJob = null; // { abort: AbortController } while a download runs
+  function setZip(z) {
+    zipCur = z && z.docs.length ? z : null;
+    $("#zipBtn").hidden = !zipCur;
+  }
+
+  function zipFiles(z, what) {
+    const files = [];
+    for (const d of z.docs) {
+      if (what !== "md") files.push({ path: d.pdf, size: d.pb });
+      if (what !== "pdf") files.push({ path: d.md, size: d.mb });
+    }
+    return files;
+  }
+
+  function openZip(z) {
+    if (zipJob) return $("#zipDlg").showModal();
+    const dlg = $("#zipDlg");
+    dlg._z = z;
+    $("#zipTitle").textContent = "Download folder as ZIP";
+    $("#zipSub").textContent = `${z.title}: ${fmtNum(z.docs.length)} document${z.docs.length === 1 ? "" : "s"}, ${fmtNum(z.docs.reduce((s, d) => s + d.p, 0))} pages`;
+    const sz = (w) => zipFiles(z, w).reduce((s, f) => s + f.size, 0);
+    const big = (b) => (b >= 1e9 ? `${(b / 1e9).toFixed(2)} GB` : fmtSize(b));
+    $("#zipSzBoth").textContent = big(sz("both"));
+    $("#zipSzPdf").textContent = big(sz("pdf"));
+    $("#zipSzMd").textContent = big(sz("md"));
+    const note = () => {
+      const what = $("#zipForm").what.value;
+      const b = sz(what);
+      $("#zipNote").textContent = !canStream && b > 1e9
+        ? `This is ${big(b)}. Your browser has to hold the whole ZIP in memory before saving it, which may fail. Chrome or Edge save it straight to disk; or pick one year at a time, or use the command line below.`
+        : canStream ? "You'll be asked where to save the file; it is written as it downloads." : "";
+    };
+    $("#zipForm").what.forEach((r) => (r.onchange = note));
+    note();
+    $("#zipCmd").textContent = `hf download ${z.c.dataset} --repo-type dataset --local-dir ${z.c.id}`;
+    $("#zipProg").hidden = true;
+    $("#zipWhat").disabled = false;
+    $("#zipGo").disabled = false;
+    $("#zipCancel").textContent = "Cancel";
+    dlg.showModal();
+  }
+
+  async function runZip() {
+    const dlg = $("#zipDlg"), z = dlg._z;
+    const what = $("#zipForm").what.value;
+    const files = zipFiles(z, what);
+    const total = files.reduce((s, f) => s + f.size, 0);
+    const suffix = what === "both" ? "" : what === "pdf" ? "-pdf" : "-text";
+    const fileName = `${z.file}${suffix}.zip`;
+    let sink;
+    try { sink = await openSink(fileName); } catch (e) { if (e.name !== "AbortError") toast(e.message); return; }
+    const ac = new AbortController();
+    zipJob = { ac };
+    $("#zipWhat").disabled = true;
+    $("#zipGo").disabled = true;
+    $("#zipCancel").textContent = "Stop";
+    $("#zipProg").hidden = false;
+    const bar = $("#zipBar"), status = $("#zipStatus");
+    bar.value = 0;
+    const big = (b) => (b >= 1e9 ? `${(b / 1e9).toFixed(2)} GB` : fmtSize(b));
+    let done = 0, bytes = 0;
+    const get = async (f) => {
+      for (let attempt = 0; ; attempt++) {
+        try {
+          const r = await fetch(fileUrl(z.c, f.path), { signal: ac.signal });
+          if (!r.ok) throw new Error(`${r.status} for ${f.path}`);
+          return new Uint8Array(await r.arrayBuffer());
+        } catch (e) {
+          if (ac.signal.aborted || attempt >= 2) throw e;
+          await new Promise((res) => setTimeout(res, 1500 * (attempt + 1)));
+        }
+      }
+    };
+    try {
+      const zw = zipWriter(sink);
+      const AHEAD = 4;
+      const pending = [];
+      let next = 0;
+      const fill = () => { while (next < files.length && pending.length < AHEAD) { const f = files[next++]; const p = get(f); p.catch(() => {}); pending.push({ f, p }); } };
+      fill();
+      while (pending.length) {
+        const { f, p } = pending.shift();
+        const data = await p;
+        fill();
+        await zw.add(`${z.file}/${f.path}`, data);
+        done++; bytes += data.length;
+        bar.value = total ? bytes / total : done / files.length;
+        status.textContent = `${fmtNum(done)} of ${fmtNum(files.length)} files · ${big(bytes)} of ${big(total)}`;
+      }
+      status.textContent = canStream ? "Finishing…" : "Preparing the file…";
+      await zw.finish();
+      zipJob = null;
+      dlg.close();
+      toast(`Saved ${fileName} (${fmtNum(files.length)} files)`);
+    } catch (e) {
+      ac.abort();
+      await sink.abort();
+      zipJob = null;
+      $("#zipWhat").disabled = false;
+      $("#zipGo").disabled = false;
+      $("#zipCancel").textContent = "Cancel";
+      status.textContent = e.name === "AbortError" ? "Stopped. Nothing was saved." : `Download failed: ${e.message}. Nothing was saved; try again.`;
+    }
+  }
+
+  function wireZip() {
+    const dlg = $("#zipDlg");
+    $("#zipBtn").addEventListener("click", () => zipCur && openZip(zipCur));
+    $("#zipGo").addEventListener("click", runZip);
+    $("#zipCancel").addEventListener("click", () => { if (zipJob) zipJob.ac.abort(); else dlg.close(); });
+    dlg.addEventListener("cancel", (e) => { if (zipJob) e.preventDefault(); });
+    window.addEventListener("beforeunload", (e) => { if (zipJob) e.preventDefault(); });
+  }
+
   // ---------- chrome ----------
   function toast(msg) {
     const t = $("#toast");
@@ -840,6 +1046,7 @@
       }
     });
     window.addEventListener("hashchange", route);
+    wireZip();
   }
 
   async function loadCollection(c) {
