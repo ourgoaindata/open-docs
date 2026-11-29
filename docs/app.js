@@ -1050,7 +1050,7 @@
   }
 
   async function loadCollection(c) {
-    const r = await fetch(c.index);
+    const r = await fetch(c.index, { cache: "no-cache" });
     if (!r.ok) throw new Error(`${c.title}: HTTP ${r.status}`);
     const data = await r.json();
     c.generated = data.generated || "";

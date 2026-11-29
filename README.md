@@ -29,6 +29,10 @@ repo turns that output into datasets and the website.
 On GitHub: **Settings → Pages → Build and deployment → Deploy from a branch**, branch `main`,
 folder `/docs`. The site updates a minute or two after each push.
 
+GitHub Pages lets browsers cache files for 10 minutes. When you change `app.js`, `config.js` or
+`style.css`, bump the `?v=` number on their tags in `docs/index.html` so visitors get the new
+files together with the new page.
+
 ## Updating GCZMA after new meetings
 
 ```bash
