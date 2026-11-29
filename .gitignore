@@ -1,0 +1,4 @@
+build/
+docs/local-data/
+.DS_Store
+__pycache__/
