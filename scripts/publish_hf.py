@@ -4,8 +4,8 @@
 Log in once with `uvx --from huggingface_hub hf auth login` (a token with write access to the
 organisation), then:
 
-    uv run --with huggingface_hub python scripts/publish_hf.py build/hf            # private
-    uv run --with huggingface_hub python scripts/publish_hf.py build/hf --public   # make public
+    uv run --with 'huggingface_hub<2' python scripts/publish_hf.py build/hf            # private
+    uv run --with 'huggingface_hub<2' python scripts/publish_hf.py build/hf --public   # make public
 
 The upload is resumable: if it stops, run the same command again.
 """

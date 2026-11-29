@@ -7,5 +7,5 @@ export HF_REPO="${HF_REPO:-ourgoaindata/gczma-minutes}"
 
 uv run --with pyarrow python scripts/build_dataset.py "$SRC" -o build
 cp build/site-index.json docs/data/gczma-minutes.json
-uv run --with huggingface_hub python scripts/publish_hf.py build/hf "$@"
+uv run --with 'huggingface_hub<2' python scripts/publish_hf.py build/hf "$@"
 echo "Now commit docs/data/gczma-minutes.json and push to update the website."
